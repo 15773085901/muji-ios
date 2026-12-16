@@ -625,13 +625,13 @@ packages:
     source: hosted
     version: "2.13.0"
   video_player_avfoundation:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
       name: video_player_avfoundation
-      sha256: "0cfda676a6be169159cae63be46786d5cc1b13fbd69866246a254ce1349e444f"
+      sha256: "61c54fb08fee52861d819a9b3b8e30b92456dad43a875434c677c892eb7772de"
       url: "https://pub.dev"
     source: hosted
-    version: "2.12.6"
+    version: "2.6.6"
   video_player_platform_interface:
     dependency: transitive
     description:

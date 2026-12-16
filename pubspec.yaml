@@ -1,4 +1,4 @@
-name: xiaoyanquan
+﻿name: xiaoyanquan
 description: 小颜圈素材库 · Flutter 原生客户端
 publish_to: 'none'
 version: 4.2.0+42
@@ -23,3 +23,6 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+dependency_overrides:
+  # 固定到与 GitHub macOS 运行机 Xcode 兼容的版本（新版本需 Swift 6.2 的 isolation 参数）
+  video_player_avfoundation: 2.6.6
