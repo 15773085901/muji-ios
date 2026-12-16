@@ -1,0 +1,54 @@
+name: Build iOS IPA (unsigned)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: macos-latest
+    env:
+      API_BASE: https://xyq.jiuzhichat.cn/api/v1
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Locate Flutter project
+        run: |
+          if [ -f pubspec.yaml ]; then
+            echo "PROJ=." >> $GITHUB_ENV
+          else
+            P=$(dirname "$(find . -maxdepth 3 -name pubspec.yaml | head -1)")
+            echo "PROJ=$P" >> $GITHUB_ENV
+          fi
+          echo "project dir: $(cat $GITHUB_ENV | grep PROJ)"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+          cache: true
+
+      - name: Flutter pub get & build iOS (no codesign)
+        run: |
+          cd "$PROJ"
+          flutter --version
+          flutter pub get
+          flutter build ios --release --no-codesign --dart-define=API_BASE=$API_BASE
+
+      - name: Package unsigned IPA
+        run: |
+          cd "$PROJ"
+          mkdir -p build/ios/ipa/Payload
+          rm -rf build/ios/ipa/Payload/Runner.app
+          cp -R build/ios/iphoneos/Runner.app build/ios/ipa/Payload/
+          cd build/ios/ipa
+          rm -f *.ipa
+          zip -r 木子素材库_unsigned.ipa Payload
+          ls -la
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-ipa
+          path: ${{ env.PROJ }}/build/ios/ipa/*.ipa
+          if-no-files-found: error

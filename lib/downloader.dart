@@ -1,0 +1,126 @@
+import 'dart:io';
+import 'package:dio/dio.dart';
+import 'package:flutter/services.dart';
+import 'package:gal/gal.dart';
+import 'package:path_provider/path_provider.dart';
+import 'api.dart';
+
+class DownloadResult {
+  final int ok;
+  final int total;
+  final String error;
+  DownloadResult(this.ok, this.total, this.error);
+}
+
+class Downloader {
+  static final Dio _dio = Dio(BaseOptions(
+    connectTimeout: const Duration(seconds: 25),
+    receiveTimeout: const Duration(minutes: 5),
+    followRedirects: true,
+    validateStatus: (s) => s != null && s < 500,
+  ));
+
+  static Future<DownloadResult> saveMoment(Moment m) async {
+    final d = await Api.download(m.id);
+    var urls = (d['urls'] as List?)?.map((e) => e.toString()).toList() ?? m.urls;
+    if (urls.isEmpty) return DownloadResult(0, 0, '没有可下载的文件');
+
+    // iOS：实况保存为系统 Live Photo（图 + mov 配对，原生 Photos 框架写入）
+    if (m.type == 'live_photo' && Platform.isIOS) {
+      final fList = (d['files'] as List?)?.map((e) => e.toString()).toList() ?? m.files;
+      final uList = (d['urls'] as List?)?.map((e) => e.toString()).toList() ?? m.urls;
+      final imgs = <int>[], vids = <int>[];
+      for (var i = 0; i < uList.length; i++) {
+        final f = i < fList.length ? fList[i] : uList[i].split('?').first;
+        if (RegExp(r'\.(jpe?g|png|webp)$', caseSensitive: false).hasMatch(f)) imgs.add(i);
+        else if (RegExp(r'\.(mov|mp4|m4v)$', caseSensitive: false).hasMatch(f)) vids.add(i);
+      }
+      final n = imgs.length < vids.length ? imgs.length : vids.length;
+      final tmp = await getTemporaryDirectory();
+      var ok2 = 0;
+      var err = '';
+      for (var k = 0; k < n; k++) {
+        final imgPath = '${tmp.path}/${m.id}_lp_$k.jpg';
+        final vidPath = '${tmp.path}/${m.id}_lp_$k.mov';
+        try {
+          await _dio.download(uList[imgs[k]], imgPath);
+          await _dio.download(uList[vids[k]], vidPath);
+          final r = await const MethodChannel('xyq/livephoto').invokeMethod('saveLivePhoto', {
+            'image': imgPath,
+            'video': vidPath,
+          });
+          if (r == true) { ok2++; } else if (err.isEmpty) { err = '保存实况失败'; }
+        } catch (e) {
+          if (err.isEmpty) err = e.toString();
+        }
+        try { await File(imgPath).delete(); } catch (_) {}
+        try { await File(vidPath).delete(); } catch (_) {}
+      }
+      if (n > 0) return DownloadResult(ok2, n, err);
+    }
+
+    // 安卓：实况下载为单张「动态照片」（JPEG 内嵌 MP4，Motion Photo 格式）
+    if (m.type == 'live_photo') {
+      final live = (d['live'] as List?)?.map((e) => e.toString()).toList() ?? <String>[];
+      if (live.isNotEmpty) {
+        urls = live;
+      } else {
+        final vids = urls.where((u) => RegExp(r'\.(mov|mp4|m4v)(\?|$)', caseSensitive: false).hasMatch(u)).toList();
+        if (vids.isNotEmpty) urls = vids;
+      }
+    }
+
+    bool galOk = false;
+    try {
+      galOk = await Gal.hasAccess() || await Gal.requestAccess();
+    } catch (e) {
+      galOk = false;
+    }
+    final tmp = await getTemporaryDirectory();
+    final fallbackDir = Directory('${(await getApplicationDocumentsDirectory()).path}/下载');
+    if (!await fallbackDir.exists()) await fallbackDir.create(recursive: true);
+
+    var ok = 0;
+    var firstErr = '';
+    for (final url in urls) {
+      var name = Uri.parse(url).pathSegments.isNotEmpty
+          ? Uri.parse(url).pathSegments.last : 'file_${DateTime.now().millisecondsSinceEpoch}';
+      if (m.type == 'live_photo' && url.contains('/livephoto/')) {
+        name = '${m.id}_live_$name';
+      }
+      final path = '${tmp.path}/$name';
+      final isVideo = RegExp(r'\.(mp4|mov|m4v)$', caseSensitive: false).hasMatch(name);
+      try {
+        final resp = await _dio.download(url, path);
+        if (resp.statusCode != 200) {
+          if (firstErr.isEmpty) firstErr = '源文件不存在(${resp.statusCode})';
+          continue;
+        }
+        final f = File(path);
+        if (!await f.exists() || await f.length() == 0) {
+          if (firstErr.isEmpty) firstErr = '下载得到空文件';
+          continue;
+        }
+        if (galOk) {
+          try {
+            if (isVideo) {
+              await Gal.putVideo(path);
+            } else {
+              await Gal.putImage(path);
+            }
+          } catch (e) {
+            if (firstErr.isEmpty) firstErr = '写入相册失败：$e';
+            await f.copy('${fallbackDir.path}/$name');
+          }
+        } else {
+          await f.copy('${fallbackDir.path}/$name');
+        }
+        ok++;
+        try { await f.delete(); } catch (_) {}
+      } catch (e) {
+        if (firstErr.isEmpty) firstErr = '$e';
+      }
+    }
+    return DownloadResult(ok, urls.length, firstErr);
+  }
+}
