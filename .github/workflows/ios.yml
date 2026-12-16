@@ -7,7 +7,7 @@ on:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: macos-15
     env:
       API_BASE: https://xyq.jiuzhichat.cn/api/v1
     steps:
