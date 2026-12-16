@@ -1,4 +1,4 @@
-name: Build iOS IPA (unsigned)
+﻿name: Build iOS IPA (unsigned)
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     env:
       API_BASE: https://xyq.jiuzhichat.cn/api/v1
     steps:
