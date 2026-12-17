@@ -29,7 +29,17 @@ class _LoginPageState extends State<LoginPage> {
       final scene = _mode == 'reset' ? 'reset' : 'register';
       final d = await Api.emailSend(email, scene);
       final dev = d['devCode'];
-      setState(() => _hint = dev != null ? '验证码：$dev' : '验证码已发送，请查收邮箱');
+      if (dev != null) {
+        _code.text = dev.toString();
+        setState(() => _hint = '验证码已自动填入：$dev（邮件服务未配置，测试模式）');
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('验证码：$dev', style: const TextStyle(fontSize: 16)),
+                  duration: const Duration(seconds: 8)));
+        }
+      } else {
+        setState(() => _hint = '验证码已发送，请查收邮箱');
+      }
     } catch (e) {
       setState(() => _hint = e.toString());
     }
