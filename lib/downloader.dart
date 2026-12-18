@@ -89,7 +89,9 @@ class Downloader {
       var name = Uri.parse(url).pathSegments.isNotEmpty
           ? Uri.parse(url).pathSegments.last : 'file_${DateTime.now().millisecondsSinceEpoch}';
       if (m.type == 'live_photo' && url.contains('/livephoto/')) {
-        name = '${m.id}_live_$name';
+        // Android 动态照片规范要求文件名以 MP.jpg 结尾（如 xxxMP.jpg），否则相册会忽略内嵌视频
+        final base = name.replaceAll(RegExp(r'\.(jpe?g)$', caseSensitive: false), '');
+        name = '${m.id}_${base}MP.jpg';
       }
       final path = '${tmp.path}/$name';
       final isVideo = RegExp(r'\.(mp4|mov|m4v)$', caseSensitive: false).hasMatch(name);
