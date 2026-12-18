@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:io' show Platform;
+import 'package:flutter/services.dart';
 import 'dart:math';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -105,6 +107,7 @@ class Api {
 
   static String? token;
   static String deviceId = '';
+  static String deviceBrand = 'google';
   static Map<String, dynamic>? user;
 
   static Future<void> loadToken() async {
@@ -116,6 +119,25 @@ class Api {
       deviceId = 'd${DateTime.now().microsecondsSinceEpoch}${rnd.nextInt(9000) + 1000}';
       await sp.setString('device_id', deviceId);
     }
+    try {
+      final cachedBrand = sp.getString('device_brand');
+      if (cachedBrand != null && cachedBrand.isNotEmpty) {
+        deviceBrand = cachedBrand;
+      } else if (Platform.isAndroid) {
+        final info = await const MethodChannel('xyq/device').invokeMapMethod('getDeviceInfo');
+        final src = (((info?['manufacturer'] ?? '') as String) + ' ' + ((info?['brand'] ?? '') as String)).toLowerCase();
+        if (src.contains('xiaomi') || src.contains('redmi') || src.contains('poco')) {
+          deviceBrand = 'xiaomi';
+        } else if (src.contains('oppo') || src.contains('oneplus') || src.contains('realme')) {
+          deviceBrand = 'oppo';
+        } else if (src.contains('vivo') || src.contains('iqoo')) {
+          deviceBrand = 'vivo';
+        } else {
+          deviceBrand = 'google';
+        }
+        await sp.setString('device_brand', deviceBrand);
+      }
+    } catch (_) {}
   }
 
   static Future<void> saveToken(String? t) async {
@@ -132,6 +154,7 @@ class Api {
         'Content-Type': 'application/json',
         if (token != null) 'Authorization': 'Bearer $token',
         if (deviceId.isNotEmpty) 'X-Device': deviceId,
+        'X-Brand': deviceBrand,
       };
 
   static Future<dynamic> _req(String method, String path, [Map<String, dynamic>? body]) async {
