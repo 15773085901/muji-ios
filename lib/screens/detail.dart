@@ -14,7 +14,12 @@ Future<void> doDownload(BuildContext context, Moment m) async {
   final messenger = ScaffoldMessenger.of(context);
   messenger.showSnackBar(const SnackBar(content: Text('开始下载…'), duration: Duration(seconds: 60)));
   try {
-    final r = await Downloader.saveMoment(m);
+    final r = await Downloader.saveMoment(m, onProgress: (done, total) {
+      if (total > 1) {
+        messenger.hideCurrentSnackBar();
+        messenger.showSnackBar(SnackBar(content: Text('正在下载 $done/$total …'), duration: const Duration(minutes: 5)));
+      }
+    });
     messenger.hideCurrentSnackBar();
     if (r.ok > 0) {
       messenger.showSnackBar(SnackBar(content: Text('已保存 ${r.ok}/${r.total} 个文件到相册')));

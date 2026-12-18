@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/foundation.dart';
@@ -103,11 +104,18 @@ class Api {
   static String cacheKeyOf(String u) => u.split('?').first;
 
   static String? token;
+  static String deviceId = '';
   static Map<String, dynamic>? user;
 
   static Future<void> loadToken() async {
     final sp = await SharedPreferences.getInstance();
     token = sp.getString('token');
+    deviceId = sp.getString('device_id') ?? '';
+    if (deviceId.isEmpty) {
+      final rnd = Random();
+      deviceId = 'd${DateTime.now().microsecondsSinceEpoch}${rnd.nextInt(9000) + 1000}';
+      await sp.setString('device_id', deviceId);
+    }
   }
 
   static Future<void> saveToken(String? t) async {
@@ -123,6 +131,7 @@ class Api {
   static Map<String, String> get headers => {
         'Content-Type': 'application/json',
         if (token != null) 'Authorization': 'Bearer $token',
+        if (deviceId.isNotEmpty) 'X-Device': deviceId,
       };
 
   static Future<dynamic> _req(String method, String path, [Map<String, dynamic>? body]) async {

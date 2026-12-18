@@ -20,7 +20,8 @@ class Downloader {
     validateStatus: (s) => s != null && s < 500,
   ));
 
-  static Future<DownloadResult> saveMoment(Moment m) async {
+  static Future<DownloadResult> saveMoment(Moment m, {void Function(int done, int total)? onProgress}) async {
+    if (Api.deviceId.isNotEmpty) _dio.options.headers['X-Device'] = Api.deviceId;
     final d = await Api.download(m.id);
     var urls = (d['urls'] as List?)?.map((e) => e.toString()).toList() ?? m.urls;
     if (urls.isEmpty) return DownloadResult(0, 0, '没有可下载的文件');
@@ -82,7 +83,9 @@ class Downloader {
 
     var ok = 0;
     var firstErr = '';
-    for (final url in urls) {
+    var done = 0;
+    final total = urls.length;
+    Future<void> one(String url) async {
       var name = Uri.parse(url).pathSegments.isNotEmpty
           ? Uri.parse(url).pathSegments.last : 'file_${DateTime.now().millisecondsSinceEpoch}';
       if (m.type == 'live_photo' && url.contains('/livephoto/')) {
@@ -94,32 +97,48 @@ class Downloader {
         final resp = await _dio.download(url, path);
         if (resp.statusCode != 200) {
           if (firstErr.isEmpty) firstErr = '源文件不存在(${resp.statusCode})';
-          continue;
-        }
-        final f = File(path);
-        if (!await f.exists() || await f.length() == 0) {
-          if (firstErr.isEmpty) firstErr = '下载得到空文件';
-          continue;
-        }
-        if (galOk) {
-          try {
-            if (isVideo) {
-              await Gal.putVideo(path);
-            } else {
-              await Gal.putImage(path);
-            }
-          } catch (e) {
-            if (firstErr.isEmpty) firstErr = '写入相册失败：$e';
-            await f.copy('${fallbackDir.path}/$name');
-          }
         } else {
-          await f.copy('${fallbackDir.path}/$name');
+          final f = File(path);
+          if (!await f.exists() || await f.length() == 0) {
+            if (firstErr.isEmpty) firstErr = '下载得到空文件';
+          } else {
+            if (galOk) {
+              try {
+                if (isVideo) {
+                  await Gal.putVideo(path);
+                } else {
+                  await Gal.putImage(path);
+                }
+              } catch (e) {
+                if (firstErr.isEmpty) firstErr = '写入相册失败：$e';
+                await f.copy('${fallbackDir.path}/$name');
+              }
+            } else {
+              await f.copy('${fallbackDir.path}/$name');
+            }
+            ok++;
+            try { await f.delete(); } catch (_) {}
+          }
         }
-        ok++;
-        try { await f.delete(); } catch (_) {}
       } catch (e) {
         if (firstErr.isEmpty) firstErr = '$e';
       }
+      done++;
+      onProgress?.call(done, total);
+    }
+
+    if (m.type == 'live_photo' && total > 1) {
+      // 实况多张：4 路并发下载（服务端也会并行生成），避免十几张串行等太久
+      final queue = List<String>.from(urls);
+      Future<void> worker() async {
+        while (queue.isNotEmpty) {
+          final u = queue.removeAt(0);
+          await one(u);
+        }
+      }
+      await Future.wait(List.generate(total < 4 ? total : 4, (_) => worker()));
+    } else {
+      for (final url in urls) { await one(url); }
     }
     return DownloadResult(ok, urls.length, firstErr);
   }
