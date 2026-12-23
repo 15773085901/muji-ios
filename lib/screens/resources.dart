@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../api.dart';
+import 'ai.dart';
 import '../theme.dart';
 import 'me.dart';
 
@@ -129,6 +130,32 @@ class _ResourceListPageState extends State<ResourceListPage> {
   Widget _header() => Padding(
         padding: const EdgeInsets.only(top: 8, bottom: 6),
         child: Column(children: [
+          GestureDetector(
+            onTap: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const AiPage())),
+            child: Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                      colors: [Color(0xFF2B1A1F), Color(0xFF4A1F28)]),
+                  borderRadius: BorderRadius.circular(14)),
+              child: Row(children: const [
+                Icon(Icons.auto_awesome, color: Color(0xFFF2D08D)),
+                SizedBox(width: 10),
+                Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('AI 展示面',
+                      style: TextStyle(
+                          color: Color(0xFFF2D08D), fontSize: 15, fontWeight: FontWeight.w700)),
+                  SizedBox(height: 2),
+                  Text('上传照片 → 诊断 → 试穿 → 生成',
+                      style: TextStyle(color: Color(0xFFE0D6C4), fontSize: 12)),
+                ])),
+                Icon(Icons.chevron_right, color: Color(0xFFE0D6C4)),
+              ]),
+            ),
+          ),
           Row(children: [
             const Text('资源合集',
                 style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: kText)),

@@ -4,6 +4,7 @@ import '../api.dart';
 import '../theme.dart';
 import 'login.dart';
 import 'settings.dart';
+import 'ai.dart';
 
 class MePage extends StatefulWidget {
   const MePage({super.key});
@@ -161,7 +162,8 @@ class _MePageState extends State<MePage> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                ..._menuItems.map((m) => _cell((m['name'] ?? '').toString(), () => _openMenu(m))),
+                _cell('AI 展示面', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AiPage()))),
+              ..._menuItems.map((m) => _cell((m['name'] ?? '').toString(), () => _openMenu(m))),
               ],
             ),
         );

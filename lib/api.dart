@@ -105,7 +105,7 @@ class Api {
   /// 缓存键：去掉签名/参数，签名换一批也能命中本地缓存
   static String cacheKeyOf(String u) => u.split('?').first;
 
-  static const String appVersion = '4.7.0';
+  static const String appVersion = '4.8.0';
   static String? token;
   static String deviceId = '';
   static String deviceBrand = 'google';
@@ -168,6 +168,11 @@ class Api {
       if (x != y) return x > y ? 1 : -1;
     }
     return 0;
+  }
+
+  static Future<String> aiTicket() async {
+    final d = Map<String, dynamic>.from(await _req('GET', '/ai/ticket'));
+    return (d['url'] ?? '').toString();
   }
 
   static Future<Map<String, dynamic>> appVersionInfo() async {
