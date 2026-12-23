@@ -105,6 +105,7 @@ class Api {
   /// 缓存键：去掉签名/参数，签名换一批也能命中本地缓存
   static String cacheKeyOf(String u) => u.split('?').first;
 
+  static const String appVersion = '4.7.0';
   static String? token;
   static String deviceId = '';
   static String deviceBrand = 'google';
@@ -154,8 +155,25 @@ class Api {
         'Content-Type': 'application/json',
         if (token != null) 'Authorization': 'Bearer $token',
         if (deviceId.isNotEmpty) 'X-Device': deviceId,
+        'X-App-Version': appVersion,
         'X-Brand': deviceBrand,
       };
+
+  static int compareVersion(String a, String b) {
+    final pa = a.replaceFirst(RegExp(r'^v'), '').split('.').map((x) => int.tryParse(x) ?? 0).toList();
+    final pb = b.replaceFirst(RegExp(r'^v'), '').split('.').map((x) => int.tryParse(x) ?? 0).toList();
+    final n = pa.length > pb.length ? pa.length : pb.length;
+    for (var i = 0; i < n; i++) {
+      final x = i < pa.length ? pa[i] : 0, y = i < pb.length ? pb[i] : 0;
+      if (x != y) return x > y ? 1 : -1;
+    }
+    return 0;
+  }
+
+  static Future<Map<String, dynamic>> appVersionInfo() async {
+    final d = await _req('GET', '/app/version');
+    return Map<String, dynamic>.from(d as Map);
+  }
 
   static Future<dynamic> _req(String method, String path, [Map<String, dynamic>? body]) async {
     final uri = Uri.parse('${Config.apiBase}$path');

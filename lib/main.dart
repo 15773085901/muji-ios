@@ -1,4 +1,6 @@
+import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'api.dart';
 import 'screens/login.dart';
 import 'screens/library.dart';
@@ -57,6 +59,29 @@ class _RootState extends State<Root> {
         Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LoginPage()));
       });
     }
+    _checkUpdate();
+  }
+
+  Future<void> _checkUpdate() async {
+    try {
+      final d = await Api.appVersionInfo();
+      final force = d['force'] == true;
+      final min = (d['min'] ?? '').toString();
+      if (force && Api.compareVersion(Api.appVersion, min) < 0 && mounted) {
+        final url = Platform.isIOS ? (d['iosUrl'] ?? '').toString() : (d['androidUrl'] ?? '').toString();
+        showDialog(context: context, barrierDismissible: false, builder: (_) => PopScope(
+          canPop: false,
+          child: AlertDialog(
+            title: const Text('发现新版本'),
+            content: Text('${d['note'] ?? ''}\n当前版本 ${Api.appVersion}，最新 ${d['latest'] ?? ''}'),
+            actions: [TextButton(onPressed: () {
+              final uri = Uri.tryParse(url);
+              if (uri != null) launchUrl(uri, mode: LaunchMode.externalApplication);
+            }, child: const Text('去更新'))],
+          ),
+        ));
+      }
+    } catch (_) {}
   }
 
   @override
