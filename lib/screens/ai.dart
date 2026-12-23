@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import '../api.dart';
 import '../theme.dart';
@@ -48,6 +50,9 @@ class _AiPageState extends State<AiPage> {
       final url = await Api.aiTicket();
       final c = WebViewController()
         ..setJavaScriptMode(JavaScriptMode.unrestricted)
+        ..addJavaScriptChannel('XyqNative', onMessageReceived: (m) {
+          if ((m.message ?? '') == 'pick') _pickAndUpload();
+        })
         ..setBackgroundColor(Colors.white)
         ..setNavigationDelegate(NavigationDelegate(
           onPageFinished: (_) {
@@ -70,6 +75,27 @@ class _AiPageState extends State<AiPage> {
           _loading = false;
           _error = e.toString();
         });
+      }
+    }
+  }
+
+  Future<void> _pickAndUpload() async {
+    try {
+      final x = await ImagePicker().pickImage(
+          source: ImageSource.gallery,
+          maxWidth: 1280,
+          maxHeight: 1280,
+          imageQuality: 82);
+      if (x == null) return;
+      final bytes = await x.readAsBytes();
+      final b64 = base64Encode(bytes);
+      final mime = x.name.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg';
+      await _web?.runJavaScript(
+          "window.__xyqPhoto && window.__xyqPhoto('data:$mime;base64,$b64')");
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('选择照片失败：$e')));
       }
     }
   }
