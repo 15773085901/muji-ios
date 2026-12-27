@@ -1,6 +1,9 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:gal/gal.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import '../api.dart';
 import '../theme.dart';
@@ -51,7 +54,9 @@ class _AiPageState extends State<AiPage> {
       final c = WebViewController()
         ..setJavaScriptMode(JavaScriptMode.unrestricted)
         ..addJavaScriptChannel('XyqNative', onMessageReceived: (m) {
-          if ((m.message ?? '') == 'pick') _pickAndUpload();
+          final msg = m.message ?? '';
+          if (msg == 'pick') _pickAndUpload();
+          if (msg.startsWith('saveimg:')) _saveFromBridge(msg);
         })
         ..setBackgroundColor(Colors.white)
         ..setNavigationDelegate(NavigationDelegate(
@@ -96,6 +101,33 @@ class _AiPageState extends State<AiPage> {
       if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text('选择照片失败：$e')));
+      }
+    }
+  }
+
+
+  Future<void> _saveFromBridge(String msg) async {
+    try {
+      final rest = msg.substring('saveimg:'.length);
+      final idx = rest.indexOf(':');
+      final rawName = idx >= 0 ? rest.substring(0, idx) : 'ai_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final b64 = idx >= 0 ? rest.substring(idx + 1) : rest;
+      final bytes = base64Decode(b64);
+      final dir = await getTemporaryDirectory();
+      var name = rawName.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+      if (name.isEmpty) name = 'ai_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final f = File('${dir.path}/$name');
+      await f.writeAsBytes(bytes, flush: true);
+      var ok = await Gal.hasAccess();
+      if (!ok) ok = await Gal.requestAccess();
+      if (!ok) throw '没有相册权限';
+      await Gal.putImage(f.path);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('已保存到相册')));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('保存失败：$e')));
       }
     }
   }
