@@ -229,6 +229,22 @@ class _VipPageState extends State<VipPage> {
     } catch (_) {}
   }
 
+  Future<void> _openUrl(dynamic raw) async {
+    final u = (raw ?? '').toString().trim();
+    if (u.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('购买链接暂未配置')));
+      }
+      return;
+    }
+    final uri = Uri.tryParse(u);
+    if (uri == null) return;
+    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('无法打开购买链接')));
+    }
+  }
+
   Future<void> _redeem() async {
     try {
       final d = await Api.redeem(_code.text.trim());
@@ -261,25 +277,77 @@ class _VipPageState extends State<VipPage> {
         if (_status.isNotEmpty)
           Padding(padding: const EdgeInsets.only(top: 10), child: Text(_status, style: const TextStyle(color: kSub))),
         const SizedBox(height: 16),
-        ..._plans.map((p) => Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [BoxShadow(color: Colors.black.withOpacity(.06), blurRadius: 12)]),
-              child: Row(children: [
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(p['name'].toString(),
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 4),
-                  Text(p['desc'].toString(), style: const TextStyle(color: kSub, fontSize: 12)),
+        ..._plans.map((p) => GestureDetector(
+              onTap: () => _openUrl(p['url']),
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [BoxShadow(color: Colors.black.withOpacity(.06), blurRadius: 12)]),
+                child: Row(children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text((p['name'] ?? '').toString(),
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 4),
+                      Text((p['desc'] ?? '').toString(), style: const TextStyle(color: kSub, fontSize: 12)),
+                    ]),
+                  ),
+                  Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    Text('¥${p['price']}',
+                        style: const TextStyle(color: kRed, fontSize: 20, fontWeight: FontWeight.w800)),
+                    if ((p['url'] ?? '').toString().trim().isNotEmpty)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 2),
+                        child: Text('点击购买 ›', style: TextStyle(color: kSub, fontSize: 11)),
+                      ),
+                  ]),
                 ]),
-                const Spacer(),
-                Text('¥${p['price']}',
-                    style: const TextStyle(color: kRed, fontSize: 20, fontWeight: FontWeight.w800)),
-              ]),
+              ),
             )),
+        if (Api.aiPacks.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          const Text('AI 展示面点数', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 8),
+          ...Api.aiPacks.map((p) => GestureDetector(
+                onTap: () => _openUrl(p['url']),
+                child: Container(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: const Color(0xFFF0E6D8)),
+                      boxShadow: [BoxShadow(color: Colors.black.withOpacity(.04), blurRadius: 10)]),
+                  child: Row(children: [
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text((p['name'] ?? 'AI 点数').toString(),
+                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 4),
+                        Text(
+                          [
+                            if ((p['points'] ?? '').toString().trim().isNotEmpty) '${p['points']} 点',
+                            (p['desc'] ?? '').toString(),
+                          ].where((x) => x.trim().isNotEmpty).join(' · '),
+                          style: const TextStyle(color: kSub, fontSize: 12),
+                        ),
+                      ]),
+                    ),
+                    Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                      Text('¥${p['price']}',
+                          style: const TextStyle(color: kRed, fontSize: 20, fontWeight: FontWeight.w800)),
+                      const Padding(
+                        padding: EdgeInsets.only(top: 2),
+                        child: Text('点击购买 ›', style: TextStyle(color: kSub, fontSize: 11)),
+                      ),
+                    ]),
+                  ]),
+                ),
+              )),
+        ],
       ]),
     );
   }

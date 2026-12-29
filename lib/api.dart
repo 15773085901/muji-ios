@@ -105,7 +105,7 @@ class Api {
   /// 缓存键：去掉签名/参数，签名换一批也能命中本地缓存
   static String cacheKeyOf(String u) => u.split('?').first;
 
-  static const String appVersion = '4.8.3';
+  static const String appVersion = '4.8.4';
   static String? token;
   static String deviceId = '';
   static String deviceBrand = 'google';
@@ -263,6 +263,7 @@ class Api {
       _req('POST', '/auth/email/reset', {'email': email, 'code': code, 'password': password});
 
   static String vipTitle = '高维会员';
+  static List<Map<String, dynamic>> aiPacks = [];
 
   static Future<void> me() async {
     final d = Map<String, dynamic>.from(await _req('GET', '/auth/me'));
@@ -307,6 +308,7 @@ class Api {
   static Future<List<Map<String, dynamic>>> plans() async {
     final d = await _req('GET', '/membership/plans');
     if (d['title'] != null) vipTitle = d['title'].toString();
+    aiPacks = ((d['aiPacks'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e)).toList();
     return (d['list'] as List).map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
