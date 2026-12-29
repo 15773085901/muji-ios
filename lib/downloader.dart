@@ -20,9 +20,24 @@ class Downloader {
     validateStatus: (s) => s != null && s < 500,
   ));
 
+  static Future<T> _retry<T>(Future<T> Function() fn, {int tries = 4}) async {
+    Object? last;
+    for (var i = 0; i < tries; i++) {
+      try {
+        return await fn();
+      } catch (e) {
+        last = e;
+        if (i < tries - 1) {
+          await Future<void>.delayed(Duration(milliseconds: 400 * (i + 1)));
+        }
+      }
+    }
+    throw last!;
+  }
+
   static Future<DownloadResult> saveMoment(Moment m, {void Function(int done, int total)? onProgress}) async {
     if (Api.deviceId.isNotEmpty) _dio.options.headers['X-Device'] = Api.deviceId;
-    final d = await Api.download(m.id);
+    final d = await _retry(() => Api.download(m.id));
     var urls = (d['urls'] as List?)?.map((e) => e.toString()).toList() ?? m.urls;
     if (urls.isEmpty) return DownloadResult(0, 0, '没有可下载的文件');
 
@@ -44,8 +59,8 @@ class Downloader {
         final imgPath = '${tmp.path}/${m.id}_lp_$k.jpg';
         final vidPath = '${tmp.path}/${m.id}_lp_$k.mov';
         try {
-          await _dio.download(uList[imgs[k]], imgPath);
-          await _dio.download(uList[vids[k]], vidPath);
+          await _retry(() => _dio.download(uList[imgs[k]], imgPath));
+          await _retry(() => _dio.download(uList[vids[k]], vidPath));
           final r = await const MethodChannel('xyq/livephoto').invokeMethod('saveLivePhoto', {
             'image': imgPath,
             'video': vidPath,
@@ -96,7 +111,7 @@ class Downloader {
       final path = '${tmp.path}/$name';
       final isVideo = RegExp(r'\.(mp4|mov|m4v)$', caseSensitive: false).hasMatch(name);
       try {
-        final resp = await _dio.download(url, path);
+        final resp = await _retry(() => _dio.download(url, path));
         if (resp.statusCode != 200) {
           if (firstErr.isEmpty) firstErr = '源文件不存在(${resp.statusCode})';
         } else {
