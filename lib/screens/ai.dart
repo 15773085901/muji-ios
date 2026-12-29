@@ -52,7 +52,8 @@ class _AiPageState extends State<AiPage> {
         return;
       }
       final url = await Api.aiTicket();
-      final c = WebViewController()
+      late final WebViewController c;
+      c = WebViewController()
         ..setJavaScriptMode(JavaScriptMode.unrestricted)
         ..addJavaScriptChannel('XyqNative', onMessageReceived: (m) {
           final msg = m.message ?? '';
