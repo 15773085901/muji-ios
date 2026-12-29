@@ -105,7 +105,7 @@ class Api {
   /// 缓存键：去掉签名/参数，签名换一批也能命中本地缓存
   static String cacheKeyOf(String u) => u.split('?').first;
 
-  static const String appVersion = '4.8.4';
+  static const String appVersion = '4.8.5';
   static String? token;
   static String deviceId = '';
   static String deviceBrand = 'google';

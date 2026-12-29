@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:gal/gal.dart';
+import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -57,11 +58,13 @@ class _AiPageState extends State<AiPage> {
           final msg = m.message ?? '';
           if (msg == 'pick') _pickAndUpload();
           if (msg.startsWith('saveimg:')) _saveFromBridge(msg);
+          if (msg.startsWith('dlurl:')) _downloadFromUrl(msg.substring(6));
         })
         ..setBackgroundColor(Colors.white)
         ..setNavigationDelegate(NavigationDelegate(
           onPageFinished: (_) {
             if (mounted) setState(() => _loading = false);
+            c.runJavaScript("window.__xyqApp='485';");
           },
           onWebResourceError: (e) {
             if (mounted) {
@@ -115,6 +118,35 @@ class _AiPageState extends State<AiPage> {
       final bytes = base64Decode(b64);
       final dir = await getTemporaryDirectory();
       var name = rawName.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+      if (name.isEmpty) name = 'ai_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final f = File('${dir.path}/$name');
+      await f.writeAsBytes(bytes, flush: true);
+      var ok = await Gal.hasAccess();
+      if (!ok) ok = await Gal.requestAccess();
+      if (!ok) throw '没有相册权限';
+      await Gal.putImage(f.path);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('已保存到相册')));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('保存失败：$e')));
+      }
+    }
+  }
+
+
+  Future<void> _downloadFromUrl(String url) async {
+    try {
+      final uri = Uri.tryParse(url);
+      if (uri == null) throw '链接无效';
+      final resp = await http.get(uri, headers: const {'User-Agent': 'Mozilla/5.0'}).timeout(const Duration(seconds: 180));
+      if (resp.statusCode != 200) throw 'HTTP ${resp.statusCode}';
+      final bytes = resp.bodyBytes;
+      if (bytes.isEmpty) throw '下载到空文件';
+      final dir = await getTemporaryDirectory();
+      var name = uri.pathSegments.isNotEmpty ? uri.pathSegments.last : 'ai_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      name = name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
       if (name.isEmpty) name = 'ai_${DateTime.now().millisecondsSinceEpoch}.jpg';
       final f = File('${dir.path}/$name');
       await f.writeAsBytes(bytes, flush: true);
